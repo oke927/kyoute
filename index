@@ -1,0 +1,543 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>目標タイムチャレンジ</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  font-family: sans-serif;
+  background: #edf1f6;
+  transition: background .3s;
+}
+
+main {
+  max-width: 700px;
+  margin: auto;
+}
+
+h1 {
+  text-align: center;
+  font-size: 30px;
+}
+
+.settings {
+  background: white;
+  padding: 22px;
+  border-radius: 15px;
+  margin-bottom: 20px;
+}
+
+.setting {
+  margin-bottom: 20px;
+}
+
+label {
+  display: block;
+  font-weight: bold;
+  margin-bottom: 8px;
+}
+
+input {
+  width: 100%;
+  padding: 13px;
+  border: 2px solid #ddd;
+  border-radius: 8px;
+  font-size: 20px;
+}
+
+small {
+  color: #666;
+}
+
+.multipliers {
+  display: flex;
+  gap: 10px;
+}
+
+.multipliers button {
+  flex: 1;
+  background: #ddd;
+  color: #333;
+}
+
+.multipliers button.active {
+  background: #1769aa;
+  color: white;
+}
+
+button {
+  border: none;
+  padding: 13px 20px;
+  border-radius: 9px;
+  font-size: 17px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.controls {
+  display: flex;
+  gap: 10px;
+}
+
+.controls button {
+  flex: 1;
+}
+
+#start {
+  background: #1769aa;
+  color: white;
+}
+
+#reset {
+  background: #555;
+  color: white;
+}
+
+.display {
+  background: #173b68;
+  color: white;
+  text-align: center;
+  padding: 35px 15px;
+  border-radius: 18px;
+  transition: background .2s;
+}
+
+.status {
+  font-size: 25px;
+  font-weight: 900;
+}
+
+.time {
+  font-size: clamp(60px, 14vw, 100px);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  margin: 15px 0;
+}
+
+.subtime {
+  font-size: 19px;
+  font-weight: bold;
+}
+
+/* 5分前からの強い警告 */
+.display.warning {
+  background: #ffb000;
+  color: #211000;
+  border: 7px solid #ff2525;
+  animation: warningFlash .8s infinite alternate;
+}
+
+@keyframes warningFlash {
+  0% {
+    background: #ffcc00;
+    border-color: #ff2222;
+    transform: scale(1);
+  }
+
+  100% {
+    background: #ff5722;
+    border-color: #fff000;
+    transform: scale(1.015);
+  }
+}
+
+/* 残り1分のさらに強い警告 */
+.display.urgent {
+  background: #d60000;
+  color: white;
+  border: 9px solid yellow;
+  animation: urgentFlash .55s infinite alternate;
+}
+
+@keyframes urgentFlash {
+  0% {
+    background: #ff0000;
+    border-color: yellow;
+    transform: scale(1);
+  }
+
+  100% {
+    background: #7b0000;
+    border-color: white;
+    transform: scale(1.02);
+  }
+}
+
+/* 目標タイム経過 */
+.display.over {
+  background: #9d1830;
+  color: white;
+  border: 6px solid #ff8585;
+  animation: overPulse 1s infinite alternate;
+}
+
+@keyframes overPulse {
+  from { background: #9d1830; }
+  to { background: #c72c46; }
+}
+
+/* 終了 */
+.display.finished {
+  background: #176b46;
+  color: white;
+  border: 5px solid #65e6a5;
+}
+
+.progress {
+  width: 100%;
+  height: 15px;
+  background: #ddd;
+  border-radius: 20px;
+  overflow: hidden;
+  margin-top: 20px;
+}
+
+.bar {
+  height: 100%;
+  width: 0%;
+  background: #38a5e8;
+}
+
+.result {
+  text-align: center;
+  font-size: 22px;
+  font-weight: bold;
+  margin-top: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .display.warning,
+  .display.urgent,
+  .display.over {
+    animation: none;
+  }
+}
+
+</style>
+</head>
+
+<body>
+
+<main>
+
+<h1>⏱ 目標タイムチャレンジ</h1>
+
+<div class="settings">
+
+  <div class="setting">
+    <label>① 基準となる時間（秒）</label>
+    <input type="number" id="base" value="600" min="1">
+  </div>
+
+  <div class="setting">
+    <label>② 目標タイムの倍率</label>
+
+    <div class="multipliers">
+      <button class="active" data-rate="0.9">×0.9</button>
+      <button data-rate="0.8">×0.8</button>
+      <button data-rate="0.7">×0.7</button>
+    </div>
+
+    <small id="goalText">目標タイム：540秒</small>
+  </div>
+
+  <div class="setting">
+    <label>③ 制限時間（秒）</label>
+    <input type="number" id="limit" value="700" min="1">
+  </div>
+
+  <div class="controls">
+    <button id="start">スタート</button>
+    <button id="reset">リセット</button>
+  </div>
+
+</div>
+
+<div class="display" id="display">
+
+  <div class="status" id="status">
+    スタートを押してください
+  </div>
+
+  <div class="time" id="time">
+    00:00
+  </div>
+
+  <div class="subtime" id="subtime">
+    目標タイムまでの残り時間
+  </div>
+
+</div>
+
+<div class="progress">
+  <div class="bar" id="bar"></div>
+</div>
+
+<div class="result" id="result"></div>
+
+</main>
+
+<script>
+
+const baseInput = document.getElementById("base");
+const limitInput = document.getElementById("limit");
+const goalText = document.getElementById("goalText");
+
+const display = document.getElementById("display");
+const statusText = document.getElementById("status");
+const timeText = document.getElementById("time");
+const subtime = document.getElementById("subtime");
+const bar = document.getElementById("bar");
+const result = document.getElementById("result");
+
+const startButton = document.getElementById("start");
+const resetButton = document.getElementById("reset");
+
+const multiplierButtons =
+  document.querySelectorAll(".multipliers button");
+
+let rate = 0.9;
+let goal = 540;
+let limit = 700;
+
+let running = false;
+let finished = false;
+let startTime = 0;
+let raf = null;
+
+function formatTime(seconds) {
+
+  seconds = Math.max(0, Math.ceil(seconds));
+
+  const min = Math.floor(seconds / 60);
+  const sec = seconds % 60;
+
+  return String(min).padStart(2, "0") + ":" +
+         String(sec).padStart(2, "0");
+
+}
+
+// 倍率選択
+multiplierButtons.forEach(button => {
+
+  button.addEventListener("click", () => {
+
+    if (running) return;
+
+    multiplierButtons.forEach(b =>
+      b.classList.remove("active")
+    );
+
+    button.classList.add("active");
+
+    rate = Number(button.dataset.rate);
+
+    updateGoal();
+
+  });
+
+});
+
+// 目標時間計算
+function updateGoal() {
+
+  const base = Number(baseInput.value);
+
+  if (!Number.isFinite(base) || base <= 0) {
+    goalText.textContent = "時間を入力してください";
+    return;
+  }
+
+  goal = base * rate;
+
+  goalText.textContent =
+    "目標タイム：" + goal.toFixed(1) + "秒";
+
+}
+
+baseInput.addEventListener("input", updateGoal);
+
+// スタート
+function start() {
+
+  if (running || finished) return;
+
+  const base = Number(baseInput.value);
+  limit = Number(limitInput.value);
+  goal = base * rate;
+
+  if (!Number.isFinite(base) || base <= 0 ||
+      !Number.isFinite(limit) || limit <= 0) {
+
+    alert("正しい時間を入力してください。");
+    return;
+
+  }
+
+  if (goal >= limit) {
+
+    alert("目標タイムは制限時間より短くしてください。");
+    return;
+
+  }
+
+  running = true;
+  startTime = performance.now();
+
+  startButton.disabled = true;
+  baseInput.disabled = true;
+  limitInput.disabled = true;
+
+  multiplierButtons.forEach(b => b.disabled = true);
+
+  result.textContent = "";
+
+  tick();
+
+}
+
+// タイマー
+function tick() {
+
+  if (!running) return;
+
+  const elapsed =
+    (performance.now() - startTime) / 1000;
+
+  const remaining = limit - elapsed;
+  const goalRemaining = goal - elapsed;
+
+  // 制限時間終了
+  if (remaining <= 0) {
+
+    finish();
+    return;
+
+  }
+
+  if (elapsed < goal) {
+
+    // 目標タイムまでの時間
+    timeText.textContent =
+      formatTime(goalRemaining);
+
+    subtime.textContent =
+      "目標タイムまでの残り時間";
+
+    // 5分前から警告
+    if (goalRemaining <= 60) {
+
+      display.className = "display urgent";
+
+      statusText.textContent =
+        "⚠️ 残り1分！！急いで！！";
+
+    } else if (goalRemaining <= 300) {
+
+      display.className = "display warning";
+
+      statusText.textContent =
+        "⚠️ 目標タイム接近！！";
+
+    } else {
+
+      display.className = "display";
+
+      statusText.textContent =
+        "目標タイムまで";
+
+    }
+
+  } else {
+
+    // 目標タイム経過後
+    display.className = "display over";
+
+    statusText.textContent =
+      "目標タイム経過！！";
+
+    timeText.textContent =
+      formatTime(remaining);
+
+    subtime.textContent =
+      "制限時間までの残り時間";
+
+  }
+
+  bar.style.width =
+    Math.min(elapsed / limit * 100, 100) + "%";
+
+  raf = requestAnimationFrame(tick);
+
+}
+
+// 終了
+function finish() {
+
+  running = false;
+  finished = true;
+
+  cancelAnimationFrame(raf);
+
+  display.className = "display finished";
+
+  statusText.textContent = "TIME UP！！";
+
+  timeText.textContent = "00:00";
+
+  subtime.textContent = "制限時間終了！";
+
+  bar.style.width = "100%";
+
+  result.textContent = "チャレンジ終了！";
+
+}
+
+// リセット
+function reset() {
+
+  cancelAnimationFrame(raf);
+
+  running = false;
+  finished = false;
+
+  display.className = "display";
+
+  statusText.textContent =
+    "スタートを押してください";
+
+  timeText.textContent = "00:00";
+
+  subtime.textContent =
+    "目標タイムまでの残り時間";
+
+  bar.style.width = "0%";
+
+  result.textContent = "";
+
+  startButton.disabled = false;
+  baseInput.disabled = false;
+  limitInput.disabled = false;
+
+  multiplierButtons.forEach(b => b.disabled = false);
+
+}
+
+startButton.addEventListener("click", start);
+resetButton.addEventListener("click", reset);
+
+updateGoal();
+
+</script>
+
+</body>
+</html>
